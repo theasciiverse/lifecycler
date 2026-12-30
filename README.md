@@ -1,78 +1,41 @@
-# lifecycler
+# Lifecycler
 
-[_bevy game jam #5 submission_](https://itch.io/jam/bevy-jam-5)
+> **This is the Asciiverse edition** of [lifecycler](https://github.com/cxreiff/lifecycler) by cxreiff, made for Bevy Game Jam #5. It draws twice as finely, asks much less of the computer, runs without a graphics card where Mesa's software renderer is installed, and builds for Linux, macOS and Windows on Intel and ARM. [PATCHES.md](PATCHES.md) lists every change.
 
-![logo](https://assets.cxreiff.com/github/lifecycler.png)
+An aquarium that runs in your terminal: a decoration and fidget toy that lets you watch the life of your fish while you work. They hatch in the gravel, grow when you feed them, grow old, and make room for the next.
 
-An aquarium that runs in your terminal!
-
-A decoration/fidget-toy that lets you watch your fishes' lifecycle while you code. Test drive of my plugin [bevy_ratatui_render](https://github.com/cxreiff/bevy_ratatui_render), a plugin that lets you render a bevy application to the terminal using [ratatui](https://github.com/ratatui-org/ratatui)/[ratatui-image](https://github.com/benjajaja/ratatui-image).
-
-## play with cargo
-
-If you have [cargo](https://github.com/rust-lang/cargo) installed, you can simply run the following:
+## Install
 
 ```sh
-cargo install lifecycler --locked
+av install lifecycler
 ```
 
-...and then to launch the game:
+([asciiverse.sh](https://asciiverse.sh)), or take an archive from the [releases](https://github.com/theasciiverse/lifecycler/releases). To build it yourself: `cargo build --release`.
 
-```sh
-lifecycler
-```
+## Controls
 
-## controls
+|                       |                                   |
+|-----------------------|-----------------------------------|
+| Left click or drag    | drop food                         |
+| `f`                   | drop food without a mouse         |
+| Space                 | day or night                      |
+| `m`                   | mute or unmute the sound effects  |
+| `h`                   | show the keys                     |
+| `d`                   | pictures per second               |
+| `q`, Esc or Ctrl+C    | quit                              |
 
-|                    |                            |
-|--------------------|----------------------------|
-| Left Click or Drag | Dispense a food pellet.    |
-| Space Bar          | Toggle day/night modes.    |
-| M                  | Mute/unmute sound effects. |
-| Q                  | Quit the game.             |
+`lifecycler --mute` starts without sound. The more cells the window has, the sharper the picture: make the font smaller for more detail.
 
-## resolution
+## What it needs
 
-The resolution is determined by the character-wise dimensions of your terminal- so zoom out in your terminal for more detail, zoom in for a more pixelated look.
+- A terminal with 24-bit or 256 colors that shows block characters. Mouse support is welcome but not needed.
+- A graphics card with a Vulkan (Linux, Windows), Metal (macOS) or DirectX 12 (Windows) driver, or a software renderer: Mesa's on Linux (package `mesa-vulkan-drivers`, on Arch `vulkan-swrast`), the one that is part of Windows. No display is needed, so it also runs over SSH. With nothing to draw with it says so and leaves.
+- Linux builds need glibc 2.35 or newer. Sound goes through ALSA where it is installed.
 
-## other install methods
+It saves nothing and does not use the network.
 
-### distro packages
+`LIFECYCLER_RENDERER=software` leaves the graphics card alone, `LIFECYCLER_NO_SOUND=1` the sound device. `LOG_LEVEL=debug lifecycler 2>lifecycler.log` writes a session log.
 
-#### AUR
+## License
 
-Arch Linux users can also install [from the AUR](https://aur.archlinux.org/packages/lifecycler) using an [AUR helper](https://wiki.archlinux.org/title/AUR_helpers):
-
-```sh
-paru -S lifecycler
-```
-
-### manually
-
-Alternatively you can manually download an executable from the [itch.io page](https://cxreiff.itch.io/lifecycler) or [github releases](https://github.com/cxreiff/lifecycler/releases).
-
-If you manually installed the executable, you will have to include the path to launch it (e.g. `./lifecycler` if in the same directory).
-
-On macOS you may need to Right-Click > Open With, selecting a supported terminal, and then selecting Open in order to bypass code signing (I haven't figured out code signing yet).
-
-## issues
-
-I am still hunting down platform-specific problems with rendering and input- if you run into one, please open an issue!
-
-## compatibility
-
-This requires that your terminal:
-
-1. Supports 24bit color.
-2. Has reasonably efficient rendering.
-
-This includes a decent variety of terminals, but I have personally confirmed good results in the following:
-
-- Alacritty
-- Kitty
-- WezTerm
-- iTerm2
-
-## gifs
-
-![day mode](https://assets.cxreiff.com/github/lifecycler_day.gif)![night mode](https://assets.cxreiff.com/github/lifecycler_night.gif)
+MIT, Apache-2.0 or CC0-1.0, at your choice, as upstream has it.
