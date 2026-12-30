@@ -41,6 +41,7 @@ class Tank:
         self.screen = pyte.Screen(cols, rows)
         self.stream = pyte.Stream(self.screen)
         self.rest, self.raw = "", ""
+        self.keys_came = False  # pyte can fall behind by more than the line's eight seconds
         self.lock = threading.Lock()
         run = {k: v for k, v in dict(base, **settings).items() if v is not None}
         if WINDOWS:
@@ -66,6 +67,7 @@ class Tank:
                 if query in text:
                     self.pty.write(answer)
             self.raw = (self.raw + text)[-400000:]
+            self.keys_came = self.keys_came or "q: quit" in self.raw[-len(text) - 200:]
             text = self.rest + text
             cut = text.rfind("\x1b")
             self.rest = ""
@@ -91,7 +93,8 @@ class Tank:
 
     def fail(self, what):
         print(self.text())
-        print("".join(self.logged().splitlines(True)[-30:]))
+        lines = self.logged().splitlines(True)
+        print("".join(lines if len(lines) < 40 else lines[:20] + ["...\n"] + lines[-20:]))
         sys.exit(f"FAILED   {what}")
 
     def wait(self, what, seen, seconds=60):
@@ -143,7 +146,7 @@ if not tank.picture():
     print("all right, without a picture")
     sys.exit()
 print("        ", re.search(r"drawing with .*", tank.logged())[0][:150])
-tank.wait("the line of keys", lambda: "q: quit" in tank.text())
+tank.wait("the line of keys", lambda: tank.keys_came or "q: quit" in tank.text())
 tank.wait("the tank is lit", lambda: tank.light() > 150)
 tank.key("f")
 tank.wait("food by key", lambda: re.search(r"pellets [1-9]", tank.logged()))
