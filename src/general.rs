@@ -1,6 +1,9 @@
 use bevy::prelude::*;
 
-use crate::Flags;
+/// Frames per second upstream runs at. A few drifts are steps per frame; they
+/// are multiplied with the time a frame took and this, so that they look the
+/// same at any frame rate.
+pub const UPSTREAM_FPS: f32 = 90.;
 
 pub(super) fn plugin(app: &mut App) {
     app.add_systems(PostUpdate, deferred_despawn_system);
@@ -17,11 +20,5 @@ fn deferred_despawn_system(
         if let Ok(mut entity) = commands.get_entity(to_despawn) {
             entity.despawn();
         }
-    }
-}
-
-pub fn play_sfx(commands: &mut Commands, source: &Handle<AudioSource>, flags: &Flags) {
-    if !flags.muted {
-        commands.spawn((AudioPlayer::new(source.clone()), PlaybackSettings::DESPAWN));
     }
 }

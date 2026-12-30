@@ -1,7 +1,9 @@
-use std::f32::consts::PI;
+use std::{f32::consts::PI, time::Duration};
 
-use bevy::prelude::*;
+use bevy::{prelude::*, time::common_conditions::on_real_timer};
 use rand::RngCore;
+
+use crate::{log, pellets::Pellet, Flags};
 
 use super::{
     behavior::CreatureRng,
@@ -13,7 +15,14 @@ use super::{
 
 pub(super) fn plugin(app: &mut App) {
     app.add_systems(Startup, setup_lifecycle_system)
-        .add_systems(Update, (age_the_living_system, fish_skeleton_system));
+        .add_systems(
+            Update,
+            (
+                age_the_living_system,
+                fish_skeleton_system,
+                snapshot_system.run_if(log::enabled.and(on_real_timer(Duration::from_secs(1)))),
+            ),
+        );
 }
 
 #[derive(Component)]
@@ -71,6 +80,10 @@ fn age_the_living_system(
             }
 
             if mortality.satiation == 0 || mortality.age > mortality.longevity {
+                log::log(format_args!(
+                    "a fish dies, age {} of {}, satiation {}",
+                    mortality.age, mortality.longevity, mortality.satiation
+                ));
                 commands.entity(entity).despawn();
                 commands.spawn((
                     FishSkeleton,
@@ -103,4 +116,30 @@ fn fish_skeleton_system(
             spawn_events.write(FishSpawnEvent(transform.translation));
         }
     }
+}
+
+/// The line a second in the session log.
+fn snapshot_system(
+    time: Res<Time<Real>>,
+    flags: Res<Flags>,
+    fishes: Query<&FishMortality>,
+    skeletons: Query<(), With<FishSkeleton>>,
+    pellets: Query<(), With<Pellet>>,
+    mut frames: Local<(u32, f32)>,
+    frame: Res<bevy::diagnostic::FrameCount>,
+) {
+    let seconds = time.elapsed_secs();
+    let fps = frame.0.wrapping_sub(frames.0) as f32 / (seconds - frames.1).max(0.001);
+    *frames = (frame.0, seconds);
+    let state: Vec<_> = fishes
+        .iter()
+        .map(|fish| (fish.age, fish.satiation, fish.bulk))
+        .collect();
+    log::log(format_args!(
+        "tank: {fps:.0} pictures/s, fish {}, skeletons {}, pellets {}, muted {}, (age, satiation, bulk) {state:?}",
+        fishes.iter().len(),
+        skeletons.iter().len(),
+        pellets.iter().len(),
+        flags.muted,
+    ));
 }

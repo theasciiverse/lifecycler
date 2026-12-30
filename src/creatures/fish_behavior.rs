@@ -2,7 +2,7 @@ use std::f32::consts::PI;
 
 use bevy::{ecs::query::QueryEntityError, prelude::*};
 
-use crate::general::AttemptDespawn;
+use crate::general::{AttemptDespawn, UPSTREAM_FPS};
 
 use super::{
     behavior::{CreatureBehavior, CreatureOperations, CreatureRng},
@@ -46,7 +46,8 @@ impl CreatureOperations for FishOperations<'_> {
     }
 
     fn behavior_idle(&mut self, time: &Time) {
-        self.transform.translation.y += time.elapsed_secs().sin() / 3000.;
+        self.transform.translation.y +=
+            time.elapsed_secs().sin() / 3000. * time.delta_secs() * UPSTREAM_FPS;
     }
 
     fn behavior_seek_pellet(

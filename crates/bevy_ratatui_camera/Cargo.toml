@@ -1,0 +1,33 @@
+# bevy_ratatui_camera 0.14.0 from crates.io. Only this file differs: bevy
+# comes without its default features (windows, sound, gamepads), which the
+# published crate always pulls in.
+[package]
+name = "bevy_ratatui_camera"
+version = "0.14.0"
+edition = "2024"
+authors = ["cxreiff <cooper@cxreiff.com>"]
+description = "A bevy plugin for rendering your bevy app to the terminal using ratatui."
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/cxreiff/bevy_ratatui_camera"
+
+[lib]
+doctest = false
+
+[dependencies]
+bevy = { version = "0.16.0", default-features = false, features = [
+    "bevy_core_pipeline",
+    "bevy_pbr",
+    "bevy_render",
+] }
+bevy_ratatui = "0.9.0"
+crossbeam-channel = "0.5.15"
+crossterm = "0.29.0"
+image = { version = "0.25.6", default-features = false }
+log = "0.4.27"
+ratatui = "0.29.0"
+
+[lints.clippy]
+type_complexity = "allow"
+
+[lints.rust]
+dead_code = "allow"

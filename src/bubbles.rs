@@ -1,97 +1,84 @@
-use std::time::Duration;
-
-use bevy::{prelude::*, time::common_conditions::on_timer};
-use bevy_hanabi::{
-    Attribute, ColorOverLifetimeModifier, EffectAsset, ExprWriter, Gradient, ParticleEffect,
-    SetAttributeModifier, SizeOverLifetimeModifier, SpawnerSettings, WriterExpr,
-};
+use bevy::prelude::*;
 
 const BUBBLE_INTERVAL_SECONDS: f32 = 5.;
+const BUBBLE_LIFETIME_SECONDS: f32 = 3.;
+const BUBBLE_SPEED: f32 = 0.2;
 
 pub(super) fn plugin(app: &mut App) {
-    app.add_systems(Startup, bubbles_setup_system).add_systems(
-        Update,
-        gravel_bubbles_mover.run_if(on_timer(Duration::from_secs_f32(
-            BUBBLE_INTERVAL_SECONDS * 0.5,
-        ))),
-    );
+    app.add_systems(Startup, bubbles_setup_system)
+        .add_systems(Update, (spawn_bubbles_system, move_bubbles_system));
 }
 
-#[derive(Resource, Deref)]
-pub struct BubblesEffect(Handle<EffectAsset>);
+/// Counts the seconds to the next bubble.
+#[derive(Resource)]
+struct Bubbler {
+    timer: Timer,
+    mesh: Handle<Mesh>,
+}
 
 #[derive(Component)]
-pub struct GravelBubbler;
-
-fn bubbles_setup_system(mut commands: Commands, mut effects: ResMut<Assets<EffectAsset>>) {
-    let writer = ExprWriter::new();
-
-    let init_size = SetAttributeModifier {
-        attribute: Attribute::SIZE,
-        value: writer.lit(0.01).expr(),
-    };
-
-    let init_age = SetAttributeModifier::new(Attribute::AGE, writer.lit(0.).expr());
-
-    let init_lifetime = SetAttributeModifier::new(Attribute::LIFETIME, writer.lit(3.).expr());
-
-    let init_pos = SetAttributeModifier {
-        attribute: Attribute::POSITION,
-        value: WriterExpr::vec3(writer.lit(0.0), writer.lit(0.0), writer.lit(0.0)).expr(),
-    };
-
-    let init_vel = SetAttributeModifier {
-        attribute: Attribute::VELOCITY,
-        value: WriterExpr::vec3(writer.lit(0.0), writer.lit(0.2), writer.lit(0.0)).expr(),
-    };
-
-    let mut color_gradient = Gradient::new();
-    color_gradient.add_key(0.0, Vec4::new(0.9, 0.9, 1.0, 0.8));
-    color_gradient.add_key(0.7, Vec4::new(0.8, 0.8, 1.0, 0.7));
-    color_gradient.add_key(1.0, Vec4::new(0.8, 0.8, 1.0, 0.0));
-
-    let update_color = ColorOverLifetimeModifier {
-        gradient: color_gradient,
-        ..default()
-    };
-
-    let mut size_gradient = Gradient::new();
-    size_gradient.add_key(0.0, Vec3::splat(0.05));
-    size_gradient.add_key(0.3, Vec3::splat(0.05));
-    size_gradient.add_key(1.0, Vec3::splat(0.02));
-
-    let update_size = SizeOverLifetimeModifier {
-        gradient: size_gradient,
-        screen_space_size: false,
-    };
-
-    let bubbles_effect = effects.add(
-        EffectAsset::new(
-            32768,
-            SpawnerSettings::rate((1. / BUBBLE_INTERVAL_SECONDS).into()),
-            writer.clone().finish(),
-        )
-        .init(init_size)
-        .init(init_pos)
-        .init(init_vel)
-        .init(init_age)
-        .init(init_lifetime)
-        .render(update_size.clone())
-        .render(update_color.clone()),
-    );
-
-    commands.spawn((
-        GravelBubbler,
-        ParticleEffect::new(bubbles_effect.clone()),
-        Transform::from_xyz(0., -1.7, 0.15),
-    ));
-
-    commands.insert_resource(BubblesEffect(bubbles_effect));
+struct Bubble {
+    age: f32,
 }
 
-fn gravel_bubbles_mover(
+fn bubbles_setup_system(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>) {
+    commands.insert_resource(Bubbler {
+        timer: Timer::from_seconds(BUBBLE_INTERVAL_SECONDS, TimerMode::Repeating),
+        mesh: meshes.add(Rectangle::new(1., 1.)),
+    });
+}
+
+fn spawn_bubbles_system(
+    mut commands: Commands,
     time: Res<Time>,
-    mut gravel_bubbler: Single<&mut Transform, With<GravelBubbler>>,
+    mut bubbler: ResMut<Bubbler>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
-    gravel_bubbler.translation.x = 1.7 * time.elapsed_secs().sin();
+    if !bubbler.timer.tick(time.delta()).just_finished() {
+        return;
+    }
+    commands.spawn((
+        Bubble { age: 0. },
+        Mesh3d(bubbler.mesh.clone()),
+        MeshMaterial3d(materials.add(StandardMaterial {
+            unlit: true,
+            alpha_mode: AlphaMode::Blend,
+            ..default()
+        })),
+        Transform::from_xyz(1.7 * time.elapsed_secs().sin(), -1.7, 0.15)
+            .with_scale(Vec3::splat(0.05)),
+    ));
+}
+
+/// Bubbles rise, and near the end of their life they shrink and fade.
+fn move_bubbles_system(
+    mut commands: Commands,
+    time: Res<Time>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut bubbles: Query<(
+        Entity,
+        &mut Bubble,
+        &mut Transform,
+        &MeshMaterial3d<StandardMaterial>,
+    )>,
+) {
+    for (entity, mut bubble, mut transform, material) in &mut bubbles {
+        bubble.age += time.delta_secs();
+        let life = bubble.age / BUBBLE_LIFETIME_SECONDS;
+        if life >= 1. {
+            commands.entity(entity).despawn();
+            continue;
+        }
+        transform.translation.y += BUBBLE_SPEED * time.delta_secs();
+        transform.scale = Vec3::splat(0.05 - 0.03 * ((life - 0.3) / 0.7).max(0.));
+        if let Some(material) = materials.get_mut(material) {
+            let white = 0.9 - 0.1 * (life / 0.7).min(1.);
+            let alpha = if life < 0.7 {
+                0.8 - 0.1 * life / 0.7
+            } else {
+                0.7 * (1. - life) / 0.3
+            };
+            material.base_color = Color::linear_rgba(white, white, 1., alpha);
+        }
+    }
 }

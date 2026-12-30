@@ -1,5 +1,7 @@
 use bevy::prelude::*;
 
+use crate::general::UPSTREAM_FPS;
+
 use super::behavior::{CreatureBehavior, CreatureBehaviorVariant, CreatureOperations, CreatureRng};
 
 pub struct StarfishOperations<'a> {
@@ -33,8 +35,13 @@ impl CreatureOperations for StarfishOperations<'_> {
     }
 
     fn behavior_idle(&mut self, time: &Time) {
-        self.transform()
-            .rotate_z((time.elapsed_secs() / 10.).sin() * Self::base_speed() * -0.1);
+        self.transform().rotate_z(
+            (time.elapsed_secs() / 10.).sin()
+                * Self::base_speed()
+                * -0.1
+                * time.delta_secs()
+                * UPSTREAM_FPS,
+        );
     }
 
     fn base_speed() -> f32 {
