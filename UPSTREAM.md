@@ -13,3 +13,7 @@ Nothing has been sent; David decides.
 4. Drifts that are steps per frame (pellets, idle fish and snails, starfish).
 5. One plain line instead of a panic without a renderer.
 6. ALSA loaded at run time.
+7. When the terminal's window is closed, crossterm 0.29 reads it for ever
+   (`event/source/unix/mio.rs`: a read of 0 bytes doesn't end the loop), and the
+   program stays behind at full speed. The fix belongs in crossterm; here a
+   thread ends the program (`src/terminal.rs`).
