@@ -49,6 +49,13 @@ pub fn find() -> Option<Renderer> {
         compatible_surface: None,
     };
     let info = block_on(instance.request_adapter(&options))?.get_info();
+    let software = info.device_type == DeviceType::Cpu;
+    if software && cfg!(all(windows, target_arch = "aarch64")) {
+        // Windows' own software renderer on ARM overflows its stack after a
+        // picture or two and takes the program with it.
+        log(format_args!("left alone, it crashes: {info:?}"));
+        return None;
+    }
     log(format_args!("drawing with {info:?}"));
     let (device, queue, info, adapter) = block_on(initialize_renderer(
         &instance,
@@ -56,7 +63,7 @@ pub fn find() -> Option<Renderer> {
         &options,
     ));
     Some(Renderer {
-        software: info.device_type == DeviceType::Cpu,
+        software,
         creation: RenderCreation::manual(
             device,
             queue,

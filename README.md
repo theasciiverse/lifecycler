@@ -29,7 +29,7 @@ av install lifecycler
 ## What it needs
 
 - A terminal with 24-bit or 256 colors that shows block characters. Mouse support is welcome but not needed.
-- A graphics card with a Vulkan (Linux, Windows), Metal (macOS) or DirectX 12 (Windows) driver, or a software renderer: Mesa's on Linux (package `mesa-vulkan-drivers`, on Arch `vulkan-swrast`), the one that is part of Windows. No display is needed, so it also runs over SSH. With nothing to draw with it says so and leaves.
+- A graphics card with a Vulkan (Linux, Windows), Metal (macOS) or DirectX 12 (Windows) driver, or a software renderer: Mesa's on Linux (package `mesa-vulkan-drivers`, on Arch `vulkan-swrast`), on Intel and AMD machines the one that is part of Windows. No display is needed, so it also runs over SSH. With nothing to draw with it says so and leaves.
 - Linux builds need glibc 2.35 or newer. Sound goes through ALSA where it is installed.
 
 It saves nothing and does not use the network.

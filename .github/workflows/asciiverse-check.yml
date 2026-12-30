@@ -36,7 +36,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, windows-11-arm]
+        include:
+          - os: windows-2025
+            need: --need-picture
+          # no graphics card there, and the system's renderer crashes: the line
+          - os: windows-11-arm
+            need: ""
     runs-on: ${{ matrix.os }}
     env:
       LIFECYCLER_NO_SOUND: "1"
@@ -52,4 +57,4 @@ jobs:
         shell: bash
       - run: cargo build -p lifecycler --profile quick --locked
       - run: python -m pip install --quiet pyte pywinpty
-      - run: python asciiverse/play-check.py target/quick/lifecycler.exe --need-picture
+      - run: python asciiverse/play-check.py target/quick/lifecycler.exe ${{ matrix.need }}

@@ -34,8 +34,9 @@ upstream's, unchanged.
 - **Keys** (`src/input.rs`, `src/draw.rs`): `f` drops food without a mouse, `h`
   shows a line of keys, which also stands there for the first seconds, Esc
   quits, capital letters work. "Filling the tank ..." until the first picture.
-- **Windows on ARM** (`build.rs`, new): a larger stack for the threads of the
-  system's software renderer, which crashed with the usual one.
+- **Windows on ARM** (`src/renderer.rs`): the system's software renderer is left
+  alone there, because it crashes after a picture or two; without a graphics
+  card the plain line comes instead.
 - **Narrow windows** (`src/camera.rs`): the view opens up until the sides of the
   tank fit. A click works in any window size.
 - **Session log** (`src/log.rs`, new; `src/creatures/lifecycle.rs`):
