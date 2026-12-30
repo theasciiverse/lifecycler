@@ -72,7 +72,10 @@ fn draw_scene_system(
     diagnostics: Res<DiagnosticsStore>,
 ) -> Result {
     let (mut camera, widget) = camera.into_inner();
-    help.0.tick(time.delta());
+    // the time for reading starts with the picture, which can take a while
+    if !painter.0.is_empty() {
+        help.0.tick(time.delta());
+    }
 
     ratatui.draw(|frame| {
         let area = frame.area();

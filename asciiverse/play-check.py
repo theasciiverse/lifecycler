@@ -134,7 +134,7 @@ if NOTHING not in tank.logged():
 print("--- the aquarium, 100x30")
 tank = Tank()
 tank.wait("something on the screen",
-          lambda: tank.picture() or "nothing to draw with" in " ".join(tank.text().split()))
+          lambda: tank.picture() or "nothing to draw with" in " ".join(tank.text().split()), 120)
 if not tank.picture():
     if need_picture:
         tank.fail("no picture")
@@ -181,7 +181,7 @@ if not WINDOWS and not ("\x1b[?1049l" in tank.raw and "\x1b[?25h" in tank.raw an
 
 print("--- 80x24, 256 colors")
 tank = Tank(80, 24, COLORTERM=None if not WINDOWS else "256")
-tank.wait("the picture", tank.picture)
+tank.wait("the picture", tank.picture, 120)
 time.sleep(1)
 if not WINDOWS and re.search(r"[34]8;2;", tank.raw):
     tank.fail("24-bit colors where the terminal has 256")
@@ -191,7 +191,7 @@ tank.leaves("Ctrl+C leaves")
 if not WINDOWS:
     for name in ("SIGTERM", "SIGHUP"):
         tank = Tank(80, 24)
-        tank.wait("the picture", tank.picture)
+        tank.wait("the picture", tank.picture, 120)
         os.kill(tank.pty.pid, getattr(signal, name))
         tank.leaves(f"{name} ends it")
         if "\x1b[?1049l" not in tank.raw:

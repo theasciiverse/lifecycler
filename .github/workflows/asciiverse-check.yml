@@ -1,6 +1,6 @@
 # Formatter, clippy with warnings denied, the tests, and the aquarium itself on
-# Mesa's software renderer. The release workflow calls it; by hand it checks a
-# branch.
+# Mesa's and on Windows' software renderer. The release workflow calls it; by
+# hand it checks a branch.
 
 name: asciiverse-check
 
@@ -31,3 +31,25 @@ jobs:
       - run: cargo build -p lifecycler --profile quick --locked
       - run: sudo apt-get update -q && sudo apt-get install -qy mesa-vulkan-drivers && pip install --quiet pyte ptyprocess
       - run: python3 asciiverse/play-check.py target/quick/lifecycler --need-picture
+
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    env:
+      LIFECYCLER_NO_SOUND: "1"
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: rustup toolchain install 1.97.1 --profile minimal && rustup default 1.97.1
+        shell: bash
+      - run: cargo build -p lifecycler --profile quick --locked
+      - run: python -m pip install --quiet pyte pywinpty
+      - run: python asciiverse/play-check.py target/quick/lifecycler.exe --need-picture
