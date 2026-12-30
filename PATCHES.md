@@ -23,7 +23,9 @@ upstream's, unchanged.
   are now steps in time, so they look the same (`src/general.rs`,
   `src/pellets.rs`, `src/creatures/`).
 - **Leaving** (`src/terminal.rs`): SIGTERM, SIGHUP and SIGINT end it like `q`,
-  and any fault gives the terminal back and prints one line.
+  and any fault gives the terminal back and prints one line. A thread sees
+  to it when the terminal's window is closed: crossterm then reads the closed
+  terminal for ever, and the aquarium stayed behind unseen at full speed.
 - **Bubbles** (`src/bubbles.rs`): the same bubble every five seconds, drawn as a
   small square of its own. Upstream runs a particle system on the graphics card
   for it, from an unreleased library.

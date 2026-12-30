@@ -65,19 +65,24 @@ fn wait_with(why: &str) -> io::Result<()> {
     terminal::disable_raw_mode()
 }
 
+/// Undoes what was changed in the terminal, from any thread.
+fn give_back() {
+    let _ = execute!(
+        io::stdout(),
+        PopKeyboardEnhancementFlags,
+        DisableMouseCapture,
+        terminal::LeaveAlternateScreen,
+        cursor::Show
+    );
+    let _ = terminal::disable_raw_mode();
+}
+
 /// Any panic, on whatever thread, gives the terminal back and ends the program
 /// with one line. The session log has the details.
 pub fn install_panic_hook() {
     std::panic::set_hook(Box::new(|info: &PanicHookInfo| {
         log(info);
-        let _ = execute!(
-            io::stdout(),
-            PopKeyboardEnhancementFlags,
-            DisableMouseCapture,
-            terminal::LeaveAlternateScreen,
-            cursor::Show
-        );
-        let _ = terminal::disable_raw_mode();
+        give_back();
         let text = info
             .payload()
             .downcast_ref::<String>()
@@ -90,17 +95,31 @@ pub fn install_panic_hook() {
     }));
 }
 
-/// True once the system has asked the program to end.
+/// True once the system has asked the program to end. When the terminal is
+/// gone, crossterm reads it for ever and the loop never comes round to look, so
+/// a thread ends the program if the loop hasn't done it after a while.
 #[cfg(unix)]
 fn stop_signals() -> impl Fn() -> bool {
-    use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
+    use signal_hook::{
+        consts::{SIGHUP, SIGINT, SIGTERM},
+        iterator::Signals,
+    };
     use std::sync::{
         atomic::{AtomicBool, Ordering},
         Arc,
     };
     let stop = Arc::new(AtomicBool::new(false));
-    for signal in [SIGHUP, SIGINT, SIGTERM] {
-        let _ = signal_hook::flag::register(signal, Arc::clone(&stop));
+    if let Ok(mut signals) = Signals::new([SIGHUP, SIGINT, SIGTERM]) {
+        let stop = Arc::clone(&stop);
+        std::thread::spawn(move || {
+            if signals.forever().next().is_some() {
+                stop.store(true, Ordering::Relaxed);
+                std::thread::sleep(Duration::from_secs(3));
+                log("asked to end by a signal, and the loop is stuck");
+                give_back();
+                exit(0)
+            }
+        });
     }
     move || stop.load(Ordering::Relaxed)
 }

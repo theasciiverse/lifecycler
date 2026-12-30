@@ -196,4 +196,26 @@ if not WINDOWS:
         tank.leaves(f"{name} ends it")
         if "\x1b[?1049l" not in tank.raw:
             tank.fail("the terminal is not given back")
+    # The terminal's window is closed: nothing may stay behind. The signal comes a
+    # moment later, when crossterm already reads the closed terminal for ever.
+    import fcntl, pty, struct, termios
+    master, slave = pty.openpty()
+    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
+    tank = subprocess.Popen(
+        [program], stdin=slave, stdout=slave, stderr=subprocess.DEVNULL, env=base, start_new_session=True)
+    os.close(slave)
+    seen, end = b"", time.time() + 120
+    while seen.count("▀".encode()) < 500 and time.time() < end:
+        seen += os.read(master, 65536)
+    end = time.time() + 4
+    while time.time() < end:
+        os.read(master, 65536)
+    os.close(master)
+    time.sleep(1)
+    tank.send_signal(signal.SIGHUP)
+    try:
+        print("ok       closing the terminal ends it, exit code", tank.wait(10))
+    except subprocess.TimeoutExpired:
+        tank.kill()
+        sys.exit("FAILED   closing the terminal ends it")
 print("all right")
