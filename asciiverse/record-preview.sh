@@ -7,7 +7,7 @@
 set -eu
 binary=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
 here=$(cd "$(dirname "$0")" && pwd)
-out=${2:-$here/lifecycler.cast}
+out=$(realpath -m "${2:-$here/lifecycler.cast}")
 home=$(mktemp -d)
 sock=avrec$$
 trap 'tmux -L $sock kill-server 2>/dev/null || true; rm -rf "$home"' EXIT
@@ -30,4 +30,4 @@ asciinema rec --headless --overwrite -q --window-size 100x30 --idle-time-limit 2
   --capture-env "TERM,COLORTERM,LANG" --title "Lifecycler" \
   --command "tmux -L $sock attach -t rec" "$home/raw.cast" || true
 wait "$drive" || true
-python3 -I "$here/castthin.py" "$home/raw.cast" "$out"
+python3 -I "$here/castthin.py" "$home/raw.cast" "$out" 5
