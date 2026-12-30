@@ -1,0 +1,119 @@
+# Builds Lifecycler for the Asciiverse catalog: one archive per target, named
+# lifecycler-<target>.tar.gz (Linux, macOS) or .zip (Windows), plus a SHA256SUMS
+# file, attached to a GitHub release (hub/catalog/SCHEMA.md, release.source =
+# "github").
+#
+# Tags look like v0.2.9-av.1: upstream's version, then our packaging release.
+# Rust is pinned. Linux builds are made on Ubuntu 22.04, so they need glibc
+# 2.35. The program links neither ALSA nor Vulkan: it loads them when it can.
+
+# Runs on our own tags, or by hand for a tag that exists.
+
+name: asciiverse-release
+
+on:
+  push:
+    tags: ["*-av.*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "existing tag to build and release"
+        required: true
+
+env:
+  ID: lifecycler
+  TAG: ${{ inputs.tag || github.ref_name }}
+  RUST: "1.97.1"
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    uses: ./.github/workflows/asciiverse-check.yml
+    permissions:
+      contents: read
+    with:
+      ref: ${{ inputs.tag || github.ref_name }}
+
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: x86_64-unknown-linux-gnu, runner: ubuntu-22.04 }
+          - { target: aarch64-unknown-linux-gnu, runner: ubuntu-22.04-arm }
+          - { target: aarch64-apple-darwin, runner: macos-15 }
+          - { target: x86_64-apple-darwin, runner: macos-15-intel }
+          - { target: x86_64-pc-windows-msvc, runner: windows-2022 }
+          - { target: aarch64-pc-windows-msvc, runner: windows-11-arm }
+    runs-on: ${{ matrix.runner }}
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - name: Build
+        shell: bash
+        run: |
+          rustup toolchain install "$RUST" --profile minimal
+          rustup default "$RUST"
+          rustup target add ${{ matrix.target }}
+          flags="--remap-path-prefix=$HOME=/build"
+          if [ "${{ runner.os }}" = Windows ]; then
+            flags="$flags"$'\x1f'"-Ctarget-feature=+crt-static"
+          fi
+          export CARGO_ENCODED_RUSTFLAGS="$flags"
+          cargo build --release --locked -p lifecycler --target ${{ matrix.target }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Package
+        shell: bash
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          mkdir -p dist stage
+          cp LICENSE-MIT.txt LICENSE-Apache-2.0.txt LICENSE-CC0-1.0.txt README.md PATCHES.md stage/
+          python asciiverse/licenses.py ${{ matrix.target }} stage/LICENSES-DEPENDENCIES.txt
+          if [ "${{ runner.os }}" = Windows ]; then
+            cp target/${{ matrix.target }}/release/lifecycler.exe stage/
+            (cd stage && 7z a -tzip "../dist/$ID-${{ matrix.target }}.zip" .)
+          else
+            cp target/${{ matrix.target }}/release/lifecycler stage/
+            strip stage/lifecycler
+            file stage/lifecycler
+            if [ "${{ runner.os }}" = Linux ]; then
+              ldd stage/lifecycler
+              if ldd stage/lifecycler | grep -qE 'asound|vulkan|udev'; then exit 1; fi
+            else
+              otool -L stage/lifecycler
+            fi
+            tar -czf "dist/$ID-${{ matrix.target }}.tar.gz" -C stage .
+          fi
+          ls -la dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: dist/*
+
+  release:
+    needs: [check, build]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum * > SHA256SUMS && cat SHA256SUMS
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$TAG" -R "$GITHUB_REPOSITORY" --title "Lifecycler $TAG" \
+                 --notes "A little aquarium for your terminal: feed the fish, watch them grow, and switch the light off at night."
+          gh release upload "$TAG" dist/* -R "$GITHUB_REPOSITORY" --clobber

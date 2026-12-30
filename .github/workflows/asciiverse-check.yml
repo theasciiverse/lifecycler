@@ -1,0 +1,33 @@
+# Formatter, clippy with warnings denied, the tests, and the aquarium itself on
+# Mesa's software renderer. The release workflow calls it; by hand it checks a
+# branch.
+
+name: asciiverse-check
+
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    env:
+      LIFECYCLER_NO_SOUND: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+      - run: rustup toolchain install 1.97.1 --profile minimal -c rustfmt -c clippy && rustup default 1.97.1
+      - run: cargo fmt -p lifecycler -- --check
+      - run: cargo clippy -p lifecycler --profile quick --all-targets --locked -- -D warnings
+      - run: cargo test -p lifecycler --profile quick --locked
+      - run: cargo build -p lifecycler --profile quick --locked
+      - run: sudo apt-get update -q && sudo apt-get install -qy mesa-vulkan-drivers && pip install --quiet pyte ptyprocess
+      - run: python3 asciiverse/play-check.py target/quick/lifecycler --need-picture
